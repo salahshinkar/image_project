@@ -8,7 +8,7 @@ CONFIG_A = {
 
 CONFIG_B = {
     **CONFIG_A,
-    "denoise": "median",        # none, mean, gaussian, median, alpha_trimmed, butterworth
+    "denoise": "gaussian",        # none, mean, gaussian, median, alpha_trimmed, butterworth
     "kernel_size": 5,           # spatial filter size
     "cutoff_d0": 60.0,          # Butterworth cutoff
     "order": 2,                 # Butterworth order
