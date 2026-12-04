@@ -45,9 +45,9 @@ else:
     from src.metrics import calculate_mse, calculate_psnr
 
 
-# ==========================================
-# Cell 1: Noise Severity Presets
-# ==========================================
+
+# 1: Noise Severity Presets
+
 
 NOISE_LEVELS: Dict[str, Dict[str, Dict[str, float]]] = {
     "gaussian": {
@@ -73,9 +73,9 @@ NOISE_LEVELS: Dict[str, Dict[str, Dict[str, float]]] = {
 }
 
 
-# ==========================================
-# Cell 2: Shared Helpers
-# ==========================================
+
+# 2: Shared Helpers
+
 
 def _validate_kernel_size(kernel_size: int) -> int:
     """Validate that kernel_size is a positive odd integer >= 3."""
@@ -135,9 +135,8 @@ def _extract_windows(
     return windows.reshape(h, w, kernel_size * kernel_size)
 
 
-# ==========================================
-# Cell 3: Controlled Degradation (Multi-Level)
-# ==========================================
+
+# 3: Controlled Degradation (Multi-Level)
 
 def apply_controlled_degradation(
     image: np.ndarray,
@@ -180,9 +179,9 @@ def apply_controlled_degradation(
     return add_poisson_noise(image, rng, levels=int(params["levels"]))
 
 
-# ==========================================
-# Cell 4: NumPy Implementations (From Scratch)
-# ==========================================
+
+# 4: NumPy Implementations (From Scratch)
+
 
 def arithmetic_mean_filter_numpy(
     image: np.ndarray,
@@ -224,9 +223,9 @@ def median_filter_numpy(
     return _apply_channelwise(image, _filter_2d)
 
 
-# ==========================================
-# Cell 5: Mean-Type Restoration Filters
-# ==========================================
+
+# 5: Mean-Type Restoration Filters
+
 
 def arithmetic_mean_filter(
     image: np.ndarray,
@@ -314,9 +313,9 @@ def contraharmonic_mean_filter(
     return _apply_channelwise(image, _filter_2d)
 
 
-# ==========================================
-# Cell 6: Order-Statistic Restoration Filters
-# ==========================================
+
+# 6: Order-Statistic Restoration Filters
+
 
 def median_filter(
     image: np.ndarray,
@@ -405,9 +404,9 @@ def alpha_trimmed_mean_filter(
     return _apply_channelwise(image, _filter_2d)
 
 
-# ==========================================
-# Cell 7: Deblurring (Wiener Filter Addition)
-# ==========================================
+
+# 7: Deblurring (Wiener Filter Addition)
+
 
 def create_gaussian_psf(kernel_size: int = 5, sigma: float = 1.5) -> np.ndarray:
     """Create a normalized 2D Gaussian Point Spread Function (PSF)."""
@@ -446,9 +445,9 @@ def wiener_filter(
     return _apply_channelwise(image, _filter_2d)
 
 
-# ==========================================
-# Cell 8: NumPy vs OpenCV Verification
-# ==========================================
+
+# 8: NumPy vs OpenCV Verification
+
 
 def verify_numpy_implementations(
     image: np.ndarray,
@@ -538,9 +537,9 @@ def run_hand_worked_example() -> Dict[str, object]:
     }
 
 
-# ==========================================
-# Cell 9: Filter Registry & Study Runner
-# ==========================================
+
+# 9: Filter Registry & Study Runner
+
 
 def get_default_restoration_filters(
     kernel_size: int = 3,
@@ -667,9 +666,9 @@ def evaluate_restoration_study(
     return rows
 
 
-# ==========================================
-# Cell 10: Main Function & Verification
-# ==========================================
+
+# 10: Main Function & Verification
+
 
 def main() -> None:
     """Verify hand-worked examples, NumPy parity, and run a dev-set check."""
