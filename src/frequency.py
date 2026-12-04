@@ -1,10 +1,3 @@
-# ==========================================
-# frequency.py
-# Frequency-Domain Processing Module:
-# 2D DFT / IDFT, Centred Log-Magnitude Spectrum,
-# Ideal, Butterworth, and Gaussian LPF/HPF,
-# Cutoff D0 Study, and Spatial vs Frequency Ablation
-# ==========================================
 
 import time
 from pathlib import Path
@@ -38,9 +31,9 @@ else:
     )
 
 
-# ==========================================
-# Cell 1: Shared Helpers
-# ==========================================
+
+# 1: Shared Helpers
+
 
 def _apply_channelwise(
     image: np.ndarray,
@@ -88,9 +81,9 @@ def _pad_for_dft(
     raise ValueError("pad_mode must be 'none', 'zero', or 'reflect'")
 
 
-# ==========================================
-# Cell 2: DFT, Spectrum, and IDFT
-# ==========================================
+
+# 2: DFT, Spectrum, and IDFT
+
 
 def dft_matrix_numpy(patch: np.ndarray) -> np.ndarray:
     """
@@ -176,9 +169,9 @@ def compute_high_freq_energy_ratio(
     return high_energy / total_energy
 
 
-# ==========================================
-# Cell 3: Frequency-Domain Filter Masks
-# ==========================================
+
+# 3: Frequency-Domain Filter Masks
+
 
 def create_distance_grid(shape: Tuple[int, int]) -> np.ndarray:
     """Compute Euclidean distance D(u, v) from the centred spectrum origin."""
@@ -228,9 +221,9 @@ def create_frequency_filter(
     return 1.0 - lpf
 
 
-# ==========================================
-# Cell 4: Apply Frequency-Domain Filtering
-# ==========================================
+
+# 4: Apply Frequency-Domain Filtering
+
 
 def apply_frequency_filter(
     image: np.ndarray,
@@ -356,9 +349,9 @@ def filter_with_spectra(
     }
 
 
-# ==========================================
-# Cell 5: NumPy vs OpenCV Verification
-# ==========================================
+
+# 5: NumPy vs OpenCV Verification
+
 
 def verify_numpy_vs_opencv(image: np.ndarray) -> Dict[str, Dict[str, float]]:
     """
@@ -429,9 +422,9 @@ def run_hand_worked_example() -> Dict[str, object]:
     }
 
 
-# ==========================================
-# Cell 6: Cutoff D0 Study & Spatial vs Frequency Ablation
-# ==========================================
+
+# 6: Cutoff D0 Study & Spatial vs Frequency Ablation
+
 
 def run_cutoff_study(
     clean_image: np.ndarray,
@@ -585,9 +578,9 @@ def compare_spatial_vs_frequency(
     return rows
 
 
-# ==========================================
-# Cell 7: Main Function & Verification
-# ==========================================
+
+# 7: Main Function & Verification
+
 
 def main() -> None:
     """Verify hand-worked DFT/masks, OpenCV parity, D0 study, and ablation."""
