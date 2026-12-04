@@ -65,6 +65,196 @@ def _make_kernel(shape: str, size: int) -> np.ndarray:
     return cv2.getStructuringElement(shape_types[shape_name], (size, size))
 
 
+# NumPy morphology implementations (written from scratch).
+def erosion_numpy(
+    mask: np.ndarray,
+    shape: str = "rect",
+    size: int = 3,
+) -> np.ndarray:
+    """Erode a binary mask with NumPy and return uint8 values 0 or 1.
+
+    Constant padding uses foreground (1), the identity of logical AND, matching
+    OpenCV's default erosion border for binary masks. The centred anchor gives
+    output size ``(N - F + 2P) / S + 1 = N`` for ``P=(F-1)/2`` and ``S=1``.
+    Odd rect, ellipse, and cross kernels are symmetric, so reflecting the
+    structuring element does not change the result.
+    """
+    binary_mask = _as_binary_mask(mask).astype(bool, copy=False)
+    kernel = _make_kernel(shape, size)
+    radius = kernel.shape[0] // 2
+    height, width = binary_mask.shape
+    padded = np.pad(
+        binary_mask,
+        ((radius, radius), (radius, radius)),
+        mode="constant",
+        constant_values=True,
+    )
+    result = np.ones(binary_mask.shape, dtype=bool)
+    for row, column in np.argwhere(kernel):
+        result &= padded[row : row + height, column : column + width]
+    return result.astype(np.uint8)
+
+
+def dilation_numpy(
+    mask: np.ndarray,
+    shape: str = "rect",
+    size: int = 3,
+) -> np.ndarray:
+    """Dilate a binary mask with NumPy and return uint8 values 0 or 1.
+
+    Constant padding uses background (0), the identity of logical OR, matching
+    OpenCV's default dilation border for binary masks. The centred anchor gives
+    output size ``(N - F + 2P) / S + 1 = N`` for ``P=(F-1)/2`` and ``S=1``.
+    Odd rect, ellipse, and cross kernels are symmetric, so reflecting the
+    structuring element does not change the result.
+    """
+    binary_mask = _as_binary_mask(mask).astype(bool, copy=False)
+    kernel = _make_kernel(shape, size)
+    radius = kernel.shape[0] // 2
+    height, width = binary_mask.shape
+    padded = np.pad(
+        binary_mask,
+        ((radius, radius), (radius, radius)),
+        mode="constant",
+        constant_values=False,
+    )
+    result = np.zeros(binary_mask.shape, dtype=bool)
+    for row, column in np.argwhere(kernel):
+        result |= padded[row : row + height, column : column + width]
+    return result.astype(np.uint8)
+
+
+def opening_numpy(
+    mask: np.ndarray,
+    shape: str = "rect",
+    size: int = 3,
+) -> np.ndarray:
+    """Apply NumPy erosion then dilation, preserving the input dimensions.
+
+    Each operation uses its OpenCV-matching constant border: foreground (1)
+    for erosion and background (0) for dilation. With odd filter size ``F``,
+    ``P=(F-1)/2``, and stride ``S=1``, each output size is
+    ``(N - F + 2P) / S + 1 = N``.
+    """
+    return dilation_numpy(erosion_numpy(mask, shape, size), shape, size)
+
+
+def closing_numpy(
+    mask: np.ndarray,
+    shape: str = "rect",
+    size: int = 3,
+) -> np.ndarray:
+    """Apply NumPy dilation then erosion, preserving the input dimensions.
+
+    Each operation uses its OpenCV-matching constant border: background (0)
+    for dilation and foreground (1) for erosion. With odd filter size ``F``,
+    ``P=(F-1)/2``, and stride ``S=1``, each output size is
+    ``(N - F + 2P) / S + 1 = N``.
+    """
+    return erosion_numpy(dilation_numpy(mask, shape, size), shape, size)
+
+
+def verify_numpy_implementations() -> Dict[str, Dict[str, object]]:
+    """Compare NumPy morphology with OpenCV defaults on seeded binary masks.
+
+    The cases include several densities, small and non-square shapes, explicit
+    empty/full inputs, and foreground blocks touching every image border.
+    Timing uses one seeded 512x512 mask with a 5x5 rectangular kernel.
+    """
+    rng = np.random.default_rng(2026)
+    masks: List[np.ndarray] = []
+    for height, width in ((1, 1), (2, 5), (5, 3), (7, 11), (16, 9)):
+        for density in (0.15, 0.5, 0.85):
+            masks.append(
+                (rng.random((height, width)) < density).astype(np.uint8)
+            )
+    for height, width in ((2, 4), (5, 8), (13, 17)):
+        for row, column in (
+            (0, 0),
+            (0, width - 2),
+            (height - 2, 0),
+            (height - 2, width - 2),
+        ):
+            border_mask = np.zeros((height, width), dtype=np.uint8)
+            border_mask[
+                row : min(row + 3, height), column : min(column + 3, width)
+            ] = 1
+            masks.append(border_mask)
+    masks.extend(
+        [
+            np.zeros((1, 1), dtype=np.uint8),
+            np.ones((1, 1), dtype=np.uint8),
+            np.zeros((5, 7), dtype=np.uint8),
+            np.ones((5, 7), dtype=np.uint8),
+        ]
+    )
+
+    numpy_operations = {
+        "erosion": erosion_numpy,
+        "dilation": dilation_numpy,
+        "opening": opening_numpy,
+        "closing": closing_numpy,
+    }
+    results: Dict[str, Dict[str, object]] = {}
+    timing_mask = (rng.random((512, 512)) < 0.4).astype(np.uint8)
+    timing_kernel = _make_kernel("rect", 5)
+    for operation_name, numpy_operation in numpy_operations.items():
+        exact_equal = True
+        max_abs_diff = 0
+        cases_checked = 0
+        for mask in masks:
+            for shape in ("rect", "ellipse", "cross"):
+                for size in (1, 3, 5, 7, 9):
+                    kernel = _make_kernel(shape, size)
+                    if operation_name == "erosion":
+                        expected = cv2.erode(mask, kernel)
+                    elif operation_name == "dilation":
+                        expected = cv2.dilate(mask, kernel)
+                    elif operation_name == "opening":
+                        expected = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
+                    else:
+                        expected = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel)
+                    actual = numpy_operation(mask, shape=shape, size=size)
+                    equal = np.array_equal(actual, expected)
+                    exact_equal = exact_equal and equal
+                    difference = np.abs(
+                        actual.astype(np.int16) - expected.astype(np.int16)
+                    )
+                    max_abs_diff = max(max_abs_diff, int(difference.max()))
+                    cases_checked += 1
+
+        numpy_times: List[float] = []
+        opencv_times: List[float] = []
+        for _ in range(3):
+            start = time.perf_counter()
+            numpy_operation(timing_mask, shape="rect", size=5)
+            numpy_times.append((time.perf_counter() - start) * 1000.0)
+
+            start = time.perf_counter()
+            if operation_name == "erosion":
+                cv2.erode(timing_mask, timing_kernel)
+            elif operation_name == "dilation":
+                cv2.dilate(timing_mask, timing_kernel)
+            elif operation_name == "opening":
+                cv2.morphologyEx(timing_mask, cv2.MORPH_OPEN, timing_kernel)
+            else:
+                cv2.morphologyEx(timing_mask, cv2.MORPH_CLOSE, timing_kernel)
+            opencv_times.append((time.perf_counter() - start) * 1000.0)
+
+        results[operation_name] = {
+            "exact_equal": exact_equal,
+            "max_abs_diff": max_abs_diff,
+            "cases_checked": cases_checked,
+            "timing_512": {
+                "shape": "rect",
+                "size": 5,
+                "numpy_ms": float(np.median(numpy_times)),
+                "opencv_ms": float(np.median(opencv_times)),
+            },
+        }
+    return results
+
+
 def opening_mask(
     mask: np.ndarray,
     shape: str = "rect",
@@ -498,29 +688,30 @@ def run_structuring_element_study(
 
 
 def run_hand_worked_example() -> Dict[str, object]:
-    """Assert small morphology cases and return their measured summaries.
+    """Assert hand-worked examples and return their arrays and summaries.
 
-    Opening removes the isolated speck while preserving the 3x3 block::
+    A 3x3 block in a 5x5 patch has these NumPy results with 3x3 kernels::
 
-        000000001
-        000000000
-        001110000
-        001110000
-        001110000
-        000000000
-        000000000
+        input:       erosion:     rect dilation:  cross dilation:
+        00000        00000        11111           01110
+        01110        00000        11111           11111
+        01110        00100        11111           11111
+        01110        00000        11111           11111
+        00000        00000        11111           01110
 
-    Closing fills the center zero in this 5x5 foreground block::
+    A 2x2 block at the upper-left corner keeps only its corner pixel after
+    erosion because OpenCV's default erosion border acts as foreground::
 
-        11111
-        11111
-        11011
-        11111
-        11111
+        input:       eroded:
+        1100         1000
+        1100         0000
+        0000         0000
+        0000         0000
 
-    Hole filling fills the enclosed zero but leaves the border-connected notch
-    unchanged. The two component sizes are 2 and 6 pixels; the measurement
-    mask contains a 2x2 block and a 3x2 block. Error prediction
+    Opening removes a one-pixel speck beside a 3x3 block, and closing fills
+    the one-pixel centre gap in a 5x5 block. Hole filling leaves a border-
+    connected notch unchanged. The two component sizes are 2 and 6 pixels;
+    the measurement mask contains 2x2 and 3x2 blocks. Error prediction
     ``[[1, 1, 0], [0, 1, 1]]`` against ground truth
     ``[[1, 0, 0], [1, 1, 0]]`` gives tp=2, fp=2, fn=1, tn=1, IoU=0.4,
     and Dice=4/7.
@@ -604,6 +795,51 @@ def run_hand_worked_example() -> Dict[str, object]:
     empty = np.zeros((2, 2), dtype=np.uint8)
     assert mask_error_counts(empty, empty)["iou"] == 1.0
     assert keep_largest_component(np.zeros((0, 0), dtype=np.uint8)).size == 0
+    center_block = np.zeros((5, 5), dtype=np.uint8)
+    center_block[1:4, 1:4] = 1
+    erosion_expected = np.zeros((5, 5), dtype=np.uint8)
+    erosion_expected[2, 2] = 1
+    rect_dilation_expected = np.ones((5, 5), dtype=np.uint8)
+    cross_dilation_expected = np.array(
+        [
+            [0, 1, 1, 1, 0],
+            [1, 1, 1, 1, 1],
+            [1, 1, 1, 1, 1],
+            [1, 1, 1, 1, 1],
+            [0, 1, 1, 1, 0],
+        ],
+        dtype=np.uint8,
+    )
+    eroded_center = erosion_numpy(center_block, "rect", 3)
+    dilated_rect = dilation_numpy(center_block, "rect", 3)
+    dilated_cross = dilation_numpy(center_block, "cross", 3)
+    assert np.array_equal(eroded_center, erosion_expected)
+    assert np.array_equal(dilated_rect, rect_dilation_expected)
+    assert np.array_equal(dilated_cross, cross_dilation_expected)
+
+    corner_block = np.zeros((4, 4), dtype=np.uint8)
+    corner_block[:2, :2] = 1
+    corner_eroded_expected = np.zeros((4, 4), dtype=np.uint8)
+    corner_eroded_expected[0, 0] = 1
+    corner_eroded = erosion_numpy(corner_block, "rect", 3)
+    assert np.array_equal(corner_eroded, corner_eroded_expected)
+    assert np.array_equal(
+        corner_eroded,
+        cv2.erode(corner_block, _make_kernel("rect", 3)),
+    )
+
+    opening_patch = np.zeros((5, 5), dtype=np.uint8)
+    opening_patch[1:4, 1:4] = 1
+    opening_patch[0, 4] = 1
+    opening_patch_result = opening_numpy(opening_patch, "rect", 3)
+    opening_patch_expected = np.zeros((5, 5), dtype=np.uint8)
+    opening_patch_expected[1:4, 1:4] = 1
+    assert np.array_equal(opening_patch_result, opening_patch_expected)
+
+    closing_patch = np.ones((5, 5), dtype=np.uint8)
+    closing_patch[2, 2] = 0
+    closing_patch_result = closing_numpy(closing_patch, "rect", 3)
+    assert np.array_equal(closing_patch_result, np.ones((5, 5), dtype=np.uint8))
     return {
         "opening_speck_removed_block_kept": True,
         "closing_gap_filled": True,
@@ -612,6 +848,16 @@ def run_hand_worked_example() -> Dict[str, object]:
         "largest_component": True,
         "component_measurements": measured,
         "error_counts": errors,
+        "numpy_center_block_input": center_block,
+        "numpy_erosion_rect": eroded_center,
+        "numpy_dilation_rect": dilated_rect,
+        "numpy_dilation_cross": dilated_cross,
+        "numpy_corner_block_input": corner_block,
+        "numpy_corner_erosion": corner_eroded,
+        "numpy_opening_input": opening_patch,
+        "numpy_opening_output": opening_patch_result,
+        "numpy_closing_input": closing_patch,
+        "numpy_closing_output": closing_patch_result,
     }
 
 
@@ -714,10 +960,29 @@ def main() -> None:
     print(f"  Opening / closing / hole filling: {hand['opening_speck_removed_block_kept']}")
     print(f"  Component measurements: {hand['component_measurements']}")
     print(f"  Error counts: {hand['error_counts']}")
+    hand_arrays = (
+        ("numpy_center_block_input", "5x5 center-block input"),
+        ("numpy_erosion_rect", "3x3 rectangular erosion"),
+        ("numpy_dilation_rect", "3x3 rectangular dilation"),
+        ("numpy_dilation_cross", "3x3 cross dilation"),
+        ("numpy_corner_block_input", "corner-block input"),
+        ("numpy_corner_erosion", "corner-block erosion"),
+        ("numpy_opening_input", "opening input with speck"),
+        ("numpy_opening_output", "opening output"),
+        ("numpy_closing_input", "closing input with gap"),
+        ("numpy_closing_output", "closing output"),
+    )
+    for key, label in hand_arrays:
+        print(f"  {label}:\n{hand[key]}")
 
     parity = verify_scipy_parity()
     print("\n[SciPy Parity]")
     print(f"  {parity}")
+
+    numpy_parity = verify_numpy_implementations()
+    print("\n[NumPy vs OpenCV Parity]")
+    for operation, result in numpy_parity.items():
+        print(f"  {operation}: {result}")
 
     synthetic_predictions, synthetic_ground_truths = _make_synthetic_masks()
     synthetic_rows = run_structuring_element_study(
