@@ -1,4 +1,3 @@
-# ==========================================
 # enhancement.py
 # Image Enhancement Module:
 # Histogram Analysis, Point Transformations,
@@ -429,6 +428,55 @@ def run_enhancement_comparison(image: np.ndarray) -> Dict[str, np.ndarray]:
 
 
 # ==========================================
+# NumPy Implementations (From Scratch)
+# ==========================================
+
+def histogram_equalization_numpy(gray: np.ndarray) -> np.ndarray:
+    """NumPy histogram equalization of a 2D uint8 image (same formula as OpenCV)."""
+    hist = np.bincount(gray.ravel(), minlength=256)
+    first = int(np.flatnonzero(hist)[0])
+    if hist[first] == gray.size:
+        return gray.copy()
+    scale = np.float32(255.0) / np.float32(gray.size - hist[first])
+    cdf = np.cumsum(hist) - hist[first]
+    lut = np.clip(np.rint(cdf.astype(np.float32) * scale), 0, 255).astype(np.uint8)
+    return lut[gray]
+
+
+def laplacian_sharpening_numpy(gray: np.ndarray, c: float = 1.0) -> np.ndarray:
+    """NumPy Laplacian sharpening of a 2D image with reflect border (REFLECT_101)."""
+    f = gray.astype(np.float64)
+    p = np.pad(f, 1, mode="reflect")
+    lap = 4 * f - p[:-2, 1:-1] - p[2:, 1:-1] - p[1:-1, :-2] - p[1:-1, 2:]
+    return np.clip(f + c * lap, 0, 255).astype(np.uint8)
+
+
+def verify_enhancement_numpy(image: np.ndarray) -> Dict[str, int]:
+    """Return the maximum absolute difference between NumPy and library versions."""
+    gray = cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    pairs = {
+        "hist_eq": (histogram_equalization_numpy(gray), cv2.equalizeHist(gray)),
+        "laplacian": (laplacian_sharpening_numpy(gray), apply_laplacian_sharpening(gray)),
+    }
+    return {
+        name: int(np.max(np.abs(a.astype(int) - b.astype(int))))
+        for name, (a, b) in pairs.items()
+    }
+
+
+def run_enhancement_hand_example() -> None:
+    """Check both NumPy functions on 3x3 patches worked by hand."""
+    # Counts: 50 x4, 100 x4, 200 x1. CDF-min: 0, 4, 5. Scale 255/5 -> 0, 204, 255
+    patch = np.array([[50, 50, 50], [50, 100, 100], [100, 100, 200]], dtype=np.uint8)
+    expected = np.array([[0, 0, 0], [0, 204, 204], [204, 204, 255]], dtype=np.uint8)
+    assert np.array_equal(histogram_equalization_numpy(patch), expected)
+    # Centre: 4*60 - 4*50 = 40, so the sharpened value is 60 + 40 = 100
+    spot = np.full((3, 3), 50, dtype=np.uint8)
+    spot[1, 1] = 60
+    assert int(laplacian_sharpening_numpy(spot)[1, 1]) == 100
+
+
+# ==========================================
 # Cell 10: Main Function & Verification
 # ==========================================
 
@@ -445,6 +493,9 @@ def main() -> None:
     print(f"Sample Name         : {sample_name}")
     print(f"Image Shape         : {image.shape}")
     print(f"Mask Shape          : {mask.shape} (Polyp Pixels: {int(mask.sum())})")
+
+    run_enhancement_hand_example()
+    print(f"NumPy vs OpenCV     : {verify_enhancement_numpy(image)}")
 
     # 2. Histogram Statistics
     stats = analyze_histogram_stats(image)
