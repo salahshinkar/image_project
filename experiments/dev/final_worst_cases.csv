@@ -1,0 +1,21 @@
+image_name,iou,category,pred_area_px,gt_area_px,pred_count,contrast_span,illum_spread,stage
+cju76o55nymqd0871h31sph9w,0.007195264594335944,small_polyp_scale,168598,1898,274,194.0,66.63,segmentation (polyp too small for a global threshold)
+cju8bj2ssrmlm0871gc2ug2rs,0.007934780457882344,small_polyp_scale,151299,1515,164,168.0,49.95,segmentation (polyp too small for a global threshold)
+cju31t8xd17bk0835rnb893jk,0.010143624007766546,small_polyp_scale,139689,1820,373,240.0,53.8,segmentation (polyp too small for a global threshold)
+cju17r8il13910799dr2wme2e,0.01497644920614995,small_polyp_scale,182517,3448,78,167.0,40.89,segmentation (polyp too small for a global threshold)
+cju1f79yhsb5w0993txub59ol,0.016860835102796908,small_polyp_scale,158280,3107,320,189.0,31.37,segmentation (polyp too small for a global threshold)
+cju1ddr6p4k5z08780uuuzit2,0.019265454752354128,uneven_illumination,170234,8907,186,175.0,51.64,enhancement
+cju8c6hnxsdvr0801wn0vrsa6,0.020223979371403883,small_polyp_scale,145525,3241,157,190.0,88.98,segmentation (polyp too small for a global threshold)
+cjyzuio1qgh040763k56deohv,0.020416423614004597,small_polyp_scale,167919,3513,148,176.0,47.48,segmentation (polyp too small for a global threshold)
+cju6us80mv1b50871ebyq2wxa,0.02297780770195519,small_polyp_scale,151225,3750,175,201.0,105.75,segmentation (polyp too small for a global threshold)
+cju2qs32r1vys07999conmbvx,0.023213702286483225,small_polyp_scale,180121,4654,108,195.0,55.18,segmentation (polyp too small for a global threshold)
+cju87zv8lni0o0850hbbecbq6,0.023551663384806715,small_polyp_scale,153981,4039,162,195.0,54.03,segmentation (polyp too small for a global threshold)
+cju2hjrqcvi2j0801bx1i6gxg,0.02468495137901956,small_polyp_scale,169108,4655,105,170.0,28.38,segmentation (polyp too small for a global threshold)
+cju7d7aut2a2p0818z4uxc6cd,0.025375915186186267,small_polyp_scale,151467,4829,126,196.0,95.14,segmentation (polyp too small for a global threshold)
+cju1egx9pvz2n0988eoy8jp23,0.026938293312819387,small_polyp_scale,145019,4495,107,210.0,97.97,segmentation (polyp too small for a global threshold)
+cju884985nlmx0817vzpax3y4,0.02702765323972706,uneven_illumination,171884,5420,294,224.0,103.54,enhancement
+cju2syxa93yw40799x2iuwabz,0.02792270231706939,uneven_illumination,159678,6018,240,201.0,95.19,enhancement
+cju8914beokbf0850isxpocrk,0.027995428871379596,uneven_illumination,182222,5785,181,176.0,50.36,enhancement
+cju30j1rgadut0801vuyrsnt8,0.02826294728661002,uneven_illumination,188927,6881,97,152.0,53.4,enhancement
+cju43kj2pm34f0850l28ahpni,0.029429819810060303,small_polyp_scale,110498,3534,564,225.0,77.09,segmentation (polyp too small for a global threshold)
+cju2lyynuymli0855g7fxgbhe,0.029798389070479527,over_segmentation_glare,176802,12546,61,180.0,13.83,segmentation (threshold)
