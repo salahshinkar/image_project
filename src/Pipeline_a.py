@@ -284,8 +284,8 @@ def prepare_raw_image(image_path):
     return cv2.resize(load_image(image_path), IMAGE_SIZE, interpolation=cv2.INTER_AREA)
 
 
-def save_config(name, pipeline_name, config):
-    """Save one pipeline configuration to configs/<name>.json."""
+def save_config(name, pipeline_name, config, notes=None):
+    """Save one pipeline configuration (and optional notes) to configs/<name>.json."""
     if pipeline_name not in PIPELINES:
         raise ValueError(f"Unknown pipeline name: {pipeline_name}")
     serializable = {
@@ -295,7 +295,10 @@ def save_config(name, pipeline_name, config):
     validate_config(serializable)
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     with open(CONFIG_DIR / f"{name}.json", "w", encoding="utf-8") as file:
-        json.dump({"pipeline": pipeline_name, "config": serializable}, file, indent=4)
+        data = {"pipeline": pipeline_name, "config": serializable}
+        if notes:
+            data["notes"] = notes
+        json.dump(data, file, indent=4)
 
 
 def load_final_config():
@@ -450,6 +453,21 @@ def main():
             f"{name:<18} IoU: {np.mean(ious[name]):.4f} +/- {np.std(ious[name]):.4f}"
             f" | Time: {np.mean(totals[name]):.1f} ms"
         )
+
+    # Save one configuration file per pipeline, then select the final pipeline:
+    # the one of A, B, C with the highest mean IoU on the DEVELOPMENT set.
+    for name, config in DEFAULT_CONFIGS.items():
+        save_config(name, name, config)
+    best = max(DEFAULT_CONFIGS, key=lambda name: np.mean(ious[name]))
+    save_config(
+        "final", best, DEFAULT_CONFIGS[best],
+        notes={
+            "selected_on": "development set",
+            "dev_images": len(dev_pairs),
+            "dev_iou_mean": round(float(np.mean(ious[best])), 4),
+        },
+    )
+    print(f"Final pipeline (best of A/B/C on dev): {best} -> saved to configs/final.json")
 
 
 if __name__ == "__main__":

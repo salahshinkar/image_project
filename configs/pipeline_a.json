@@ -1,0 +1,12 @@
+{
+    "pipeline": "pipeline_a",
+    "config": {
+        "enhancement": "clahe",
+        "threshold": "otsu",
+        "clip_limit": 2.0,
+        "tile_grid_size": [
+            8,
+            8
+        ]
+    }
+}

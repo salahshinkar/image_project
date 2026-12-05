@@ -129,6 +129,18 @@ def get_available_restoration_pipelines() -> Dict[str, Callable[[np.ndarray], np
 # 2: Segmentation Evaluation
 
 
+def _predict_mask(pipeline_fn: Callable, image: np.ndarray) -> np.ndarray:
+    """
+    Run a pipeline and return its binary 0/1 mask.
+    Baselines in Baseline.py return the mask directly, while the pipelines in
+    Pipeline_a.py return a dictionary with the mask under the key "mask".
+    """
+    output = pipeline_fn(image)
+    if isinstance(output, dict):
+        output = output["mask"]
+    return (np.asarray(output) > 0).astype(np.uint8)
+
+
 def evaluate_segmentation_pipeline(
     pipeline_fn: Callable[[np.ndarray], np.ndarray],
     image_pairs: List[Tuple[Path, Path]],
@@ -147,7 +159,7 @@ def evaluate_segmentation_pipeline(
         gt_mask = load_ground_truth(mask_path)
 
         t0 = time.perf_counter()
-        pred_mask = (np.asarray(pipeline_fn(image)) > 0).astype(np.uint8)
+        pred_mask = _predict_mask(pipeline_fn, image)
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
 
         iou = calculate_iou(pred_mask, gt_mask)
@@ -355,7 +367,7 @@ def run_failure_analysis(
     for rec in worst_records:
         image = load_image(Path(str(rec["image_path"])))
         gt_mask = load_ground_truth(Path(str(rec["mask_path"])))
-        pred_mask = (np.asarray(pipeline_fn(image)) > 0).astype(np.uint8)
+        pred_mask = _predict_mask(pipeline_fn, image)
         category = categorize_segmentation_failure(image, pred_mask, gt_mask)
         diag = _compute_image_diagnostics(image)
 
@@ -490,70 +502,79 @@ def log_experiment_run(
 
 
 
-# 6: Main Function & Verification
+# 6: Main Function
+
+# Pipeline stage that is most likely responsible for each failure category
+FAILURE_STAGE = {
+    "missed_polyp": "segmentation",
+    "small_polyp_scale": "segmentation (polyp too small for a global threshold)",
+    "uneven_illumination": "enhancement",
+    "low_contrast": "enhancement",
+    "over_segmentation_glare": "segmentation (threshold)",
+    "fragmented_or_noisy_mask": "morphology",
+    "boundary_or_texture_mismatch": "segmentation",
+}
 
 
 def main() -> None:
     """
-    Verify evaluation & failure analysis on a small dev-set slice so the
-    held-out test set remains untouched until final evaluation.
+    Evaluate the baselines, Pipelines A/B/C and the final pipeline on one split.
+
+    Usage:
+        python src/evaluate.py               # development set (default)
+        python src/evaluate.py --split test  # held-out test set, run ONCE at the end
+
+    Results are saved as CSV files in experiments/<split>/.
     """
-    print("=" * 60)
-    print("Running Evaluation & Failure Analysis Verification (Dev Slice)")
-    print("=" * 60)
+    import argparse
+
+    from src.Pipeline_a import PIPELINES, load_final_config
+
+    parser = argparse.ArgumentParser(description="Evaluate all segmentation pipelines")
+    parser.add_argument("--split", choices=["dev", "test"], default="dev")
+    parser.add_argument("--top-k", type=int, default=20, help="worst images to inspect")
+    args = parser.parse_args()
 
     pairs = get_image_mask_pairs()
     if len(pairs) == 0:
         raise ValueError("No resized image-mask pairs found. Run data.py first.")
+    dev_pairs, test_pairs = split_dataset(pairs, test_size=0.30, random_state=42)
+    image_pairs = dev_pairs if args.split == "dev" else test_pairs
 
-    train_pairs, _ = split_dataset(pairs, test_size=0.30, random_state=42)
-    dev_slice = train_pairs[:25]
+    final_name, final_config = load_final_config()
+    pipelines = dict(PIPELINES)
+    pipelines["final"] = lambda img: PIPELINES[final_name](img, final_config)
 
-    pipelines = get_available_segmentation_pipelines()
-    pipelines["otsu_plus_morphology"] = lambda img: refine_mask(
-        baseline_module.simple_segmentation(img),
-        op_order="open_then_close",
-        shape="ellipse",
-        size=5,
-        min_area=150,
-        fill_holes=True,
-    )
+    output_dir = EXPERIMENTS_DIR / args.split
+    print(f"Split: {args.split} | images: {len(image_pairs)} | final = {final_name}")
+    print(f"{'pipeline':<18} {'IoU mean':>8} {'std':>7} {'best':>7} {'worst':>7} {'ms':>7}")
 
-    print(f"\n[Segmentation Comparison ({len(dev_slice)} dev images)]")
-    for summary in compare_pipelines(dev_slice, pipelines=pipelines):
+    summaries = []
+    for name, fn in pipelines.items():
+        result = evaluate_segmentation_pipeline(fn, image_pairs, pipeline_name=name)
+        save_records_csv(result["per_image"], output_dir / f"{name}_per_image.csv")
+        s = result["summary"]
+        summaries.append(s)
         print(
-            f"  {summary['pipeline']:<22} | IoU: {summary['iou_mean']:.4f} "
-            f"+/- {summary['iou_std']:.4f} | Best: {summary['best_iou']:.4f} | "
-            f"Worst: {summary['worst_iou']:.4f}"
+            f"{name:<18} {s['iou_mean']:>8.4f} {s['iou_std']:>7.4f} "
+            f"{s['best_iou']:>7.4f} {s['worst_iou']:>7.4f} {s['avg_time_ms']:>7.1f}"
         )
+    save_records_csv(summaries, output_dir / "summary.csv")
 
-    print("\n[Failure Analysis (Top-10 Worst on simple_baseline)]")
-    fa = run_failure_analysis(
-        baseline_module.simple_segmentation,
-        dev_slice,
-        top_k=10,
-        pipeline_name="simple_baseline",
+    print(f"\nFailure analysis: {args.top_k} worst images of the final pipeline")
+    analysis = run_failure_analysis(
+        pipelines["final"], image_pairs, top_k=args.top_k, pipeline_name="final"
     )
-    print(f"  Most Common Failure: {fa['most_common_failure']}")
-    print(f"  Category Counts    : {fa['category_counts']}")
-
-    print(f"\n[Restoration Evaluation ({len(dev_slice)} dev images, Gaussian)]")
-    rest_res = evaluate_restoration_pipeline(
-        baseline_module.simple_restoration,
-        dev_slice,
-        noise_method="gaussian",
-        seed=42,
-        pipeline_name="simple_restoration",
-    )
-    rs = rest_res["summary"]
-    print(
-        f"  PSNR: {rs['psnr_mean']:.2f} +/- {rs['psnr_std']:.2f} dB "
-        f"(gain: {rs['psnr_gain_mean']:+.2f} dB)"
-    )
-
-    print("\n" + "=" * 60)
-    print("Evaluation Module Verification Completed!")
-    print("=" * 60)
+    for case in analysis["worst_cases"]:
+        case["stage"] = FAILURE_STAGE[case["category"]]
+    save_records_csv(analysis["worst_cases"], output_dir / "final_worst_cases.csv")
+    for category, count in sorted(
+        analysis["category_counts"].items(), key=lambda item: -item[1]
+    ):
+        print(f"  {category:<30} {count:>3}  -> stage: {FAILURE_STAGE[category]}")
+    most_common = analysis["most_common_failure"]
+    print(f"Most common failure: {most_common} (stage: {FAILURE_STAGE[most_common]})")
+    print(f"CSV files saved in: {output_dir}")
 
 
 if __name__ == "__main__":

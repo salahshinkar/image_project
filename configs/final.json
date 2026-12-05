@@ -1,0 +1,17 @@
+{
+    "pipeline": "pipeline_a",
+    "config": {
+        "enhancement": "clahe",
+        "threshold": "otsu",
+        "clip_limit": 2.0,
+        "tile_grid_size": [
+            8,
+            8
+        ]
+    },
+    "notes": {
+        "selected_on": "development set",
+        "dev_images": 700,
+        "dev_iou_mean": 0.214
+    }
+}
