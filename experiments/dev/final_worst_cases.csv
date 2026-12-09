@@ -1,0 +1,21 @@
+image_name,iou,category,pred_area_px,gt_area_px,pred_count,contrast_span,illum_spread,stage
+cju1ddr6p4k5z08780uuuzit2,0.0,uneven_illumination,115722,8907,1,175.0,51.64,enhancement
+cju6v6g6kvdw007552x6mb0po,0.0,uneven_illumination,112857,39234,1,180.0,90.36,enhancement
+cju7dvl5m2n4t0755hlnnjjet,0.0,over_segmentation_glare,82463,7818,1,129.0,44.69,segmentation (threshold)
+cju7ey10f2rvf0871bwbi9x82,0.0,uneven_illumination,47822,16265,1,219.0,80.27,enhancement
+cju40w3hbkwpn08015rbs3wko,0.0,over_segmentation_glare,120885,18556,1,211.0,26.02,segmentation (threshold)
+cju1egh885m1l0855ci1lt37c,0.0,uneven_illumination,76263,6983,1,220.0,102.37,enhancement
+cju5woy82m07m08505dmjg7g1,0.0,boundary_or_texture_mismatch,75084,44042,1,165.0,28.1,segmentation
+cju2phaksnahz0993yxogjcpv,0.0,uneven_illumination,106873,13150,1,204.0,66.67,enhancement
+cju32l161bi1v07990vm376in,0.0,uneven_illumination,161716,8764,1,184.0,62.62,enhancement
+cju774fmayxif0818u2g79usw,0.0,uneven_illumination,122907,16043,1,188.0,56.63,enhancement
+cju13fwthn9mq0835gacxgy01,0.0,uneven_illumination,56476,37426,1,239.0,54.09,enhancement
+cju2t16vuucaq0835xcpsivn2,0.0,boundary_or_texture_mismatch,25600,18000,1,150.0,18.48,segmentation
+cju7ea4om2l910801bohqjccy,0.0,uneven_illumination,100709,15536,1,213.0,53.89,enhancement
+cju2xlcqxy9c60988vjacdznb,0.0,uneven_illumination,98709,50342,1,203.0,57.24,enhancement
+cju8cbsyssiqj0871gr4jedjp,0.0,uneven_illumination,25795,38520,1,254.0,70.03,enhancement
+cju1dnz61vfp40988e78bkjga,0.0,over_segmentation_glare,94723,15982,1,212.0,42.92,segmentation (threshold)
+cju85omszllp30850b6rm9mi3,0.0,over_segmentation_glare,90491,32941,1,165.0,16.95,segmentation (threshold)
+cju1ewnoh5z030855vpex9uzt,0.0,over_segmentation_glare,79476,27746,1,198.0,43.35,segmentation (threshold)
+cju85plp7lmkw0850rx42jdpf,0.0,boundary_or_texture_mismatch,69124,81718,1,172.0,32.92,segmentation
+cju7ejm2l2ncl0801wq6y84nw,0.0,over_segmentation_glare,122355,18415,1,117.0,44.44,segmentation (threshold)

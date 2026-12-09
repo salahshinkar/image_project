@@ -1,0 +1,18 @@
+{
+    "pipeline": "pipeline_a",
+    "config": {
+        "channel": "red",
+        "use_roi": true,
+        "roi_dark_thresh": 20,
+        "roi_erode_size": 15,
+        "exclude_highlights": false,
+        "highlight_thresh": 230,
+        "enhancement": "stretch",
+        "threshold": "otsu",
+        "clip_limit": 2.0,
+        "tile_grid_size": [
+            8,
+            8
+        ]
+    }
+}
