@@ -1,15 +1,11 @@
 
-# ==========================================
-# pipeline.py
-# Baseline Segmentation and Restoration
-# ==========================================
-
+# Baseline.py
 import cv2
 import numpy as np
 
-# ==========================================
+
 # Imports
-# ==========================================
+
 
 if __package__:
     from .data import (
@@ -50,9 +46,9 @@ else:
     )
 
 
-# ==========================================
-# Cell 1: Prepare Dataset Split
-# ==========================================
+
+# Prepare Dataset Split
+
 
 def prepare_dataset_split():
 
@@ -70,10 +66,10 @@ def prepare_dataset_split():
     return train_pairs, test_pairs
 
 
-# ==========================================
-# Cell 2: Trivial Segmentation
+
+# Trivial Segmentation
 # Global Threshold = 127
-# ==========================================
+
 
 def trivial_segmentation(image):
 
@@ -95,10 +91,10 @@ def trivial_segmentation(image):
     return (predicted_mask > 0).astype(np.uint8)
 
 
-# ==========================================
-# Cell 3: Simple Segmentation
+
+# Simple Segmentation
 # Otsu + 3x3 Opening
-# ==========================================
+
 
 def simple_segmentation(image):
 
@@ -131,20 +127,20 @@ def simple_segmentation(image):
     return (opened_mask > 0).astype(np.uint8)
 
 
-# ==========================================
-# Cell 4: Trivial Restoration
-# No Processing
-# ==========================================
+
+# Trivial Restoration
+
+
 
 def trivial_restoration(degraded_image):
 
     return degraded_image.copy()
 
 
-# ==========================================
-# Cell 5: Simple Restoration
+
+# Simple Restoration
 # 3x3 Median Filter
-# ==========================================
+
 
 def simple_restoration(degraded_image):
 
@@ -156,9 +152,9 @@ def simple_restoration(degraded_image):
     return restored_image
 
 
-# ==========================================
-# Cell 6: Evaluate Segmentation Baselines
-# ==========================================
+
+# Evaluate Segmentation Baselines
+
 
 def evaluate_segmentation_baselines(test_pairs):
 
@@ -197,9 +193,9 @@ def evaluate_segmentation_baselines(test_pairs):
     return results
 
 
-# ==========================================
-# Cell 7: Evaluate Restoration Baselines
-# ==========================================
+
+# Evaluate Restoration Baselines
+
 
 def evaluate_restoration_baselines(
     test_pairs,
@@ -269,9 +265,9 @@ def evaluate_restoration_baselines(
     return results
 
 
-# ==========================================
-# Cell 8: Evaluate All Baselines
-# ==========================================
+
+#  Evaluate All Baselines
+
 
 def evaluate_baselines(test_pairs):
 
@@ -291,9 +287,9 @@ def evaluate_baselines(test_pairs):
     return results
 
 
-# ==========================================
-# Cell 9: Run Baselines
-# ==========================================
+
+# Run Baselines
+
 
 def run_baselines():
 
@@ -351,9 +347,9 @@ def run_baselines():
     return train_pairs, test_pairs, results
 
 
-# ==========================================
-# Cell 10: Main
-# ==========================================
+
+# Main
+
 
 if __name__ == "__main__":
 
