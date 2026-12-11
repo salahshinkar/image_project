@@ -1,0 +1,4 @@
+run_id,date,author,pipeline,stage,method,parameters,random_seed,processing_time_s,metric_name,metric_value
+run_0001,2026-12-12 00:25:21,Omar Ehab,pipeline_c,frequency,cutoff_d0=30.0,"{""cutoff_d0"": 30.0, ""denoise"": ""butterworth""}",0,25.9046,dev_mean_iou,0.281006
+run_0002,2026-12-12 00:25:44,Omar Ehab,pipeline_c,frequency,cutoff_d0=60.0,"{""cutoff_d0"": 60.0, ""denoise"": ""butterworth""}",0,22.9872,dev_mean_iou,0.281435
+run_0003,2026-12-12 00:26:07,Omar Ehab,pipeline_c,frequency,cutoff_d0=90.0,"{""cutoff_d0"": 90.0, ""denoise"": ""butterworth""}",0,23.4869,dev_mean_iou,0.281188
