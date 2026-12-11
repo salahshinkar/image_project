@@ -2,15 +2,23 @@
 # Section 3.5: parameter studies, ablation studies and noise robustness
 # All runs use the DEVELOPMENT set only and are logged in experiments/experiment_log.csv
 #
-# Usage:
-# .\venv\Scripts\python.exe src\experiments.py --author "Omar Hany" --study kernel
-# .\venv\Scripts\python.exe src\experiments.py --author "Omar Ehab" --study cutoff
-# .\venv\Scripts\python.exe src\experiments.py --author "Abdullah Salah" --study se
-# .\venv\Scripts\python.exe src\experiments.py --author "Firas" --study threshold
-# .\venv\Scripts\python.exe src\experiments.py --author "Firas" --study ablations
-# .\venv\Scripts\python.exe src\experiments.py --author "Salah Saber" --study noise
-# Studies: kernel, cutoff, threshold, se, ablations, noise, all
+# Omar Hany
+# python src\experiments.py --author "Omar Hany" --study kernel
 
+# Omar Ehab
+# python src\experiments.py --author "Omar Ehab" --study cutoff
+
+# Abdullah Salah
+# python src\experiments.py --author "Abdullah Salah" --study se
+
+# Firas
+# python src\experiments.py --author "Firas" --study threshold
+# python src\experiments.py --author "Firas" --study ablations
+
+# Salah Saber
+# python src\experiments.py --author "Salah Saber" --study noise
+
+# Studies: kernel, cutoff, threshold, se, ablations, noise, all
 
 import argparse
 import json
