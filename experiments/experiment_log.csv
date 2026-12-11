@@ -2,3 +2,8 @@ run_id,date,author,pipeline,stage,method,parameters,random_seed,processing_time_
 run_0001,2026-12-12 00:25:21,Omar Ehab,pipeline_c,frequency,cutoff_d0=30.0,"{""cutoff_d0"": 30.0, ""denoise"": ""butterworth""}",0,25.9046,dev_mean_iou,0.281006
 run_0002,2026-12-12 00:25:44,Omar Ehab,pipeline_c,frequency,cutoff_d0=60.0,"{""cutoff_d0"": 60.0, ""denoise"": ""butterworth""}",0,22.9872,dev_mean_iou,0.281435
 run_0003,2026-12-12 00:26:07,Omar Ehab,pipeline_c,frequency,cutoff_d0=90.0,"{""cutoff_d0"": 90.0, ""denoise"": ""butterworth""}",0,23.4869,dev_mean_iou,0.281188
+run_0004,2026-12-12 01:39:10,Abdullah Salah,pipeline_c,morphology,se_size=5,"{""se_size"": 5}",0,8.7304,dev_mean_iou,0.263707
+run_0005,2026-12-12 01:39:19,Abdullah Salah,pipeline_c,morphology,se_size=9,"{""se_size"": 9}",0,8.9558,dev_mean_iou,0.26531
+run_0006,2026-12-12 01:39:29,Abdullah Salah,pipeline_c,morphology,se_size=15,"{""se_size"": 15}",0,9.8505,dev_mean_iou,0.264949
+run_0007,2026-12-12 01:39:38,Abdullah Salah,pipeline_c,morphology,se_shape=ellipse,"{""se_shape"": ""ellipse""}",0,8.867,dev_mean_iou,0.26531
+run_0008,2026-12-12 01:39:47,Abdullah Salah,pipeline_c,morphology,se_shape=rect,"{""se_shape"": ""rect""}",0,8.6903,dev_mean_iou,0.26566
