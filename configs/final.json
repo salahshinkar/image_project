@@ -1,0 +1,37 @@
+{
+    "pipeline": "pipeline_c",
+    "config": {
+        "channel": "red",
+        "use_roi": true,
+        "roi_dark_thresh": 20,
+        "roi_erode_size": 15,
+        "exclude_highlights": true,
+        "highlight_thresh": 230,
+        "enhancement": "stretch",
+        "threshold": "otsu",
+        "clip_limit": 2.0,
+        "tile_grid_size": [
+            8,
+            8
+        ],
+        "denoise": "median",
+        "kernel_size": 5,
+        "cutoff_d0": 60.0,
+        "order": 2,
+        "segmentation": "otsu",
+        "block_size": 101,
+        "c": -5,
+        "detector": "sobel",
+        "op_order": "close_then_open",
+        "se_shape": "ellipse",
+        "se_size": 9,
+        "min_area": 500,
+        "fill_holes": true,
+        "keep_largest": true
+    },
+    "notes": {
+        "selected_on": "development set",
+        "dev_images": 700,
+        "dev_iou_mean": 0.2815
+    }
+}

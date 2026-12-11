@@ -93,7 +93,7 @@ def validate_config(config):
     def is_int(value):
         return isinstance(value, (int, np.integer)) and not isinstance(value, bool)
 
-    for key in ("kernel_size", "block_size", "se_size"):
+    for key in ("kernel_size", "block_size", "se_size", "roi_erode_size"):
         if key in config:
             value = config[key]
             if not is_int(value) or value < 3 or value % 2 == 0:
@@ -122,6 +122,51 @@ def to_grayscale(image):
     if image.ndim == 3 and image.shape[2] == 3:
         return cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
     raise ValueError(f"Expected a grayscale or RGB image, got shape {image.shape}")
+
+
+def select_channel(image, channel="gray"):
+    """Return the 2D uint8 channel used for segmentation: "gray" or "red"."""
+    if channel == "gray":
+        return to_grayscale(image)
+    if channel == "red":
+        if image.ndim != 3:
+            raise ValueError("The red channel needs an RGB image")
+        return image[..., 0].copy()
+    raise ValueError(f"Unknown channel: {channel}")
+
+
+def roi_mask(image, config):
+    """
+    Valid region of an endoscopy image (1 = use, 0 = ignore), from the RAW image.
+    - Black border: gray <= roi_dark_thresh, then the valid area is eroded with an
+      elliptical structuring element of size roi_erode_size to drop the border edge.
+    - Specular highlights (optional): gray >= highlight_thresh.
+    Without use_roi the whole image is valid.
+    """
+    gray = to_grayscale(image)
+    valid = np.ones(gray.shape, dtype=np.uint8)
+    if config.get("use_roi", False):
+        size = config["roi_erode_size"]
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))
+        valid = cv2.erode((gray > config["roi_dark_thresh"]).astype(np.uint8), kernel)
+    if config.get("exclude_highlights", False):
+        valid[gray >= config["highlight_thresh"]] = 0
+    return valid
+
+
+def otsu_threshold_roi(gray, valid):
+    """
+    Otsu threshold computed only from the pixels inside the valid region,
+    so the black border does not pull the threshold down.
+    Returns a binary 0/1 mask; pixels outside the valid region are 0.
+    """
+    inside = gray[valid > 0]
+    if inside.size == 0:
+        return np.zeros(gray.shape, dtype=np.uint8)
+    thresh, _ = cv2.threshold(
+        inside.reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU
+    )
+    return ((gray > thresh) & (valid > 0)).astype(np.uint8)
 
 
 def prepare_dataset_split(test_size=0.30, random_state=42):
@@ -252,31 +297,33 @@ def denoise(image, config):
         return butterworth_filter(image, cutoff_d0=cfg["cutoff_d0"], order=cfg["order"])
     raise ValueError(f"Unknown denoise method: {method}")
 
-def segment(image, config):
-    """Convert image to grayscale if needed, then apply segmentation."""
+def segment(image, config, valid=None):
+    """
+    Convert image to grayscale if needed, then apply segmentation.
+    If a valid region (0/1) is given, pixels outside it are set to 0, and Otsu
+    computes its threshold from the valid pixels only.
+    """
     cfg = _merge_config(CONFIG_B, config)
 
     # Convert RGB image to Grayscale
     image = to_grayscale(image)
     method = cfg["segmentation"]
+    if valid is None:
+        valid = np.ones(image.shape, dtype=np.uint8)
 
     if method == "global":
-        return global_threshold(image, thresh=127)
-
-    if method == "otsu":
-        return otsu_threshold(image)[1]
-
-    if method == "adaptive":
-        return adaptive_threshold(
-            image,
-            method="gaussian",
-            block_size=cfg["block_size"] ,c=cfg["c"] )
-
-    if method == "edge":
-        return edge_based_segmentation(
-            image,
-            detector=cfg["detector"] )
-    raise ValueError(f"Unknown segmentation method: {method}")
+        mask = global_threshold(image, thresh=127)
+    elif method == "otsu":
+        return otsu_threshold_roi(image, valid)
+    elif method == "adaptive":
+        mask = adaptive_threshold(
+            image, method="gaussian", block_size=cfg["block_size"], c=cfg["c"]
+        )
+    elif method == "edge":
+        mask = edge_based_segmentation(image, detector=cfg["detector"])
+    else:
+        raise ValueError(f"Unknown segmentation method: {method}")
+    return (mask * (valid > 0)).astype(np.uint8)
 
 
 def prepare_raw_image(image_path):
@@ -284,8 +331,8 @@ def prepare_raw_image(image_path):
     return cv2.resize(load_image(image_path), IMAGE_SIZE, interpolation=cv2.INTER_AREA)
 
 
-def save_config(name, pipeline_name, config):
-    """Save one pipeline configuration to configs/<name>.json."""
+def save_config(name, pipeline_name, config, notes=None):
+    """Save one pipeline configuration (and optional notes) to configs/<name>.json."""
     if pipeline_name not in PIPELINES:
         raise ValueError(f"Unknown pipeline name: {pipeline_name}")
     serializable = {
@@ -295,7 +342,10 @@ def save_config(name, pipeline_name, config):
     validate_config(serializable)
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
     with open(CONFIG_DIR / f"{name}.json", "w", encoding="utf-8") as file:
-        json.dump({"pipeline": pipeline_name, "config": serializable}, file, indent=4)
+        data = {"pipeline": pipeline_name, "config": serializable}
+        if notes:
+            data["notes"] = notes
+        json.dump(data, file, indent=4)
 
 
 def load_final_config():
@@ -350,45 +400,49 @@ def simple_baseline(image, config=None):
 
 
 # Pipeline A
-# Spatial Enhancement (CLAHE) -> Otsu Threshold
-# RGB uint8 0-255 -> RGB uint8 0-255 -> binary 0/1
+# Channel selection -> ROI -> Spatial Enhancement -> Otsu Threshold inside ROI
+# RGB uint8 0-255 -> uint8 0-255 (2D) -> uint8 0-255 -> binary 0/1
 
 
 def pipeline_a(image, config=None):
-    """Enhance contrast, then segment with a global or Otsu threshold."""
+    """Select a channel, enhance contrast, then threshold inside the valid region."""
     cfg = _merge_config(CONFIG_A, config)
     validate_config(cfg)
     stages, times = {}, {}
-    enhanced = _run_stage(stages, times, "enhancement", enhance, image, cfg)
+    valid = _run_stage(stages, times, "roi", roi_mask, image, cfg)
+    channel = _run_stage(stages, times, "channel", select_channel, image, cfg["channel"])
+    enhanced = _run_stage(stages, times, "enhancement", enhance, channel, cfg)
     mask = _run_stage(
         stages, times, "segmentation", segment, enhanced,
-        {**cfg, "segmentation": cfg["threshold"]},
+        {**cfg, "segmentation": cfg["threshold"]}, valid,
     )
     return _result(mask, stages, times)
 
 
 
 # Pipeline B
-# Noise Removal -> CLAHE -> Adaptive / Edge Segmentation
-# RGB uint8 -> RGB uint8 -> RGB uint8 -> binary 0/1
-# Noise is removed first so CLAHE does not amplify it
+# Channel selection -> ROI -> Noise Removal -> Enhancement -> Segmentation inside ROI
+# RGB uint8 -> uint8 (2D) -> uint8 -> uint8 -> binary 0/1
+# Noise is removed first so the enhancement does not amplify it
 
 
 def pipeline_b(image, config=None):
-    """Remove noise, enhance contrast, then use adaptive or edge segmentation."""
+    """Remove noise, enhance contrast, then segment inside the valid region."""
     cfg = _merge_config(CONFIG_B, config)
     validate_config(cfg)
     stages, times = {}, {}
-    denoised = _run_stage(stages, times, "denoising", denoise, image, cfg)
+    valid = _run_stage(stages, times, "roi", roi_mask, image, cfg)
+    channel = _run_stage(stages, times, "channel", select_channel, image, cfg["channel"])
+    denoised = _run_stage(stages, times, "denoising", denoise, channel, cfg)
     enhanced = _run_stage(stages, times, "enhancement", enhance, denoised, cfg)
-    mask = _run_stage(stages, times, "segmentation", segment, enhanced, cfg)
+    mask = _run_stage(stages, times, "segmentation", segment, enhanced, cfg, valid)
     return _result(mask, stages, times)
 
 
 
 # Pipeline C
-# Pipeline B -> Morphology + Hole Filling
-#            -> Small Object Removal -> Measurement
+# Pipeline B (highlights excluded) -> Morphology + Hole Filling
+#            -> Small Object Removal -> Largest Object -> Measurement
 # binary 0/1 -> binary 0/1 -> count, area, bbox, decision
 
 
@@ -402,6 +456,7 @@ def pipeline_c(image, config=None):
         stages, times, "morphology", refine_mask, result["mask"],
         op_order=cfg["op_order"], shape=cfg["se_shape"], size=cfg["se_size"],
         min_area=cfg["min_area"], fill_holes=cfg["fill_holes"],
+        keep_largest=cfg["keep_largest"],
     )
     start = time.perf_counter()
     measurement = measure_connected_components(mask)
@@ -450,6 +505,21 @@ def main():
             f"{name:<18} IoU: {np.mean(ious[name]):.4f} +/- {np.std(ious[name]):.4f}"
             f" | Time: {np.mean(totals[name]):.1f} ms"
         )
+
+    # Save one configuration file per pipeline, then select the final pipeline:
+    # the one of A, B, C with the highest mean IoU on the DEVELOPMENT set.
+    for name, config in DEFAULT_CONFIGS.items():
+        save_config(name, name, config)
+    best = max(DEFAULT_CONFIGS, key=lambda name: np.mean(ious[name]))
+    save_config(
+        "final", best, DEFAULT_CONFIGS[best],
+        notes={
+            "selected_on": "development set",
+            "dev_images": len(dev_pairs),
+            "dev_iou_mean": round(float(np.mean(ious[best])), 4),
+        },
+    )
+    print(f"Final pipeline (best of A/B/C on dev): {best} -> saved to configs/final.json")
 
 
 if __name__ == "__main__":
