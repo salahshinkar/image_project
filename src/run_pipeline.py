@@ -1,9 +1,12 @@
 # run_pipeline.py
 # Single entry point: raw image file -> final pipeline -> mask + measurement + decision
 #
-# Usage:
-#   python src/run_pipeline.py path/to/image.jpg
-#   python src/run_pipeline.py path/to/image.jpg --output mask.png
+# Usage (PowerShell, from image_project root):
+#   python src\run_pipeline.py                            # run first image in data/resized_dataset/images
+#   python src\run_pipeline.py --limit 5                  # run first 5 images one by one
+#   python src\run_pipeline.py --limit 0                  # run all images one by one
+#   python src\run_pipeline.py path\to\image.jpg          # run a specific image
+#   python src\run_pipeline.py path\to\image.jpg --output mask.png
 
 
 import argparse
@@ -67,15 +70,23 @@ def run_pipeline(image_path):
     }
 
 
-def main():
-    """Command-line tool: print the decision, measurement and timing for one image."""
-    parser = argparse.ArgumentParser(description="Run the final pipeline on one image")
-    parser.add_argument("image", help="path to a raw image file")
-    parser.add_argument("--output", help="optional path to save the mask as a PNG")
-    args = parser.parse_args()
+def _find_dataset_images(folder, limit=1):
+    """Return sorted image paths from a folder (limit <= 0 returns all)."""
+    exts = {".jpg", ".jpeg", ".png", ".bmp"}
+    if not folder.exists():
+        raise FileNotFoundError(
+            f"Folder not found: {folder}. Run src/data.py first or pass an image path."
+        )
+    paths = sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in exts)
+    if not paths:
+        raise FileNotFoundError(f"No images found in: {folder}")
+    return paths if limit <= 0 else paths[:limit]
 
-    result = run_pipeline(args.image)
+
+def _print_result(image_path, result, output_path=None):
+    """Print the decision, measurement, and timing for one image."""
     m = result["measurement"]
+    print(f"Image      : {image_path}")
     print(f"Pipeline   : {result['pipeline']}")
     print(f"Decision   : {result['decision']}")
     print(f"Objects    : {m['count']}")
@@ -86,9 +97,39 @@ def main():
     for stage, ms in result["times_ms"].items():
         print(f"  {stage:<20} {ms:8.2f}")
 
-    if args.output:
-        cv2.imwrite(args.output, result["mask"] * 255)
-        print(f"Mask saved to: {args.output}")
+    if output_path:
+        cv2.imwrite(str(output_path), result["mask"] * 255)
+        print(f"Mask saved to: {output_path}")
+
+
+def main():
+    """Command-line tool: run the final pipeline on one image or dataset images."""
+    parser = argparse.ArgumentParser(description="Run the final pipeline on one or more images")
+    parser.add_argument(
+        "image",
+        nargs="?",
+        help="path to a raw image or folder (defaults to data/resized_dataset/images)",
+    )
+    parser.add_argument("--output", help="optional path to save the mask as a PNG (single image)")
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=1,
+        help="how many images to run one by one when no single file is given (0 = all)",
+    )
+    args = parser.parse_args()
+
+    if args.image:
+        target = Path(args.image)
+        targets = _find_dataset_images(target, args.limit) if target.is_dir() else [target]
+    else:
+        targets = _find_dataset_images(PROJECT_ROOT / "data" / "resized_dataset" / "images", args.limit)
+
+    for idx, img_path in enumerate(targets):
+        if idx > 0:
+            print("-" * 50)
+        result = run_pipeline(img_path)
+        _print_result(img_path, result, output_path=args.output if len(targets) == 1 else None)
 
 
 if __name__ == "__main__":
