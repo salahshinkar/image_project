@@ -16,6 +16,7 @@ from src.utils import apply_channelwise, to_grayscale, to_uint8
 def dft_matrix_numpy(patch):
     """DFT of a small patch straight from the definition, W_M @ f @ W_N (not centred)."""
     def basis(n):
+        """Return the n x n DFT matrix exp(-2j*pi*u*x/n)."""
         index = np.arange(n)
         return np.exp(-2j * np.pi * np.outer(index, index) / n)
 
@@ -82,6 +83,7 @@ def apply_frequency_filter(image, family="butterworth", cutoff_d0=60.0, order=2,
     )
 
     def filter_channel(channel):
+        """Multiply the DFT of one channel by the transfer function and invert it."""
         result = compute_idft(compute_dft(channel) * transfer)
         return to_uint8(np.abs(result) if highpass else result)
 

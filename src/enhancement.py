@@ -60,6 +60,7 @@ def contrast_stretching(image, lower_percentile=1.0, upper_percentile=99.0):
     Percentiles ignore outliers such as specular reflections.
     """
     def stretch(channel):
+        """Stretch one channel between the two percentiles to 0-255."""
         values = channel.astype(np.float64)
         low, high = np.percentile(values, [lower_percentile, upper_percentile])
         if high > low:

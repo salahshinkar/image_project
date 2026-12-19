@@ -40,6 +40,7 @@ def segmentation_scores(predicted_mask, ground_truth_mask):
     fn = int(np.count_nonzero(actual)) - tp
 
     def ratio(numerator, denominator):
+        """Divide, and return 1.0 when both masks are empty (denominator 0)."""
         return numerator / denominator if denominator else 1.0
 
     return {

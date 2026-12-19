@@ -5,7 +5,7 @@
 #   python src/figures.py
 #
 # Writes experiments/figures/: enhancement.png, frequency.png, restoration.png,
-# noise_robustness.png and object_choice.png
+# noise_robustness.png, object_choice.png and failure_stages.png
 
 
 import argparse
@@ -33,13 +33,14 @@ from src.enhancement import compute_histogram
 from src.experiments import restoration_filters
 from src.frequency import filter_with_spectra
 from src.metrics import calculate_iou, calculate_psnr
-from src.pipeline import enhance, probability_to_mask, unet_probability
+from src.pipeline import PIPELINES, enhance, probability_to_mask, unet_probability
 from src.plots import (
     plot_enhancement,
     plot_frequency,
     plot_noise_robustness,
     plot_panels,
     plot_restoration,
+    plot_stage_rows,
 )
 from src.utils import to_grayscale
 
@@ -129,18 +130,69 @@ def noise_figure():
         plot_noise_robustness(list(csv.DictReader(file)), FIGURES / "noise_robustness.png")
 
 
+def worst_cases(pipeline):
+    """Rows of experiments/test/worst_cases.csv of one pipeline (empty if missing)."""
+    worst = project_path("experiments") / "test" / "worst_cases.csv"
+    if not worst.exists():
+        return []
+    with open(worst, encoding="utf-8") as file:
+        return [row for row in csv.DictReader(file) if row["pipeline"] == pipeline]
+
+
+def failure_stages_figure():
+    """
+    Intermediate stages of the worst test image of C and of F in their most common
+    failure category. The pipelines are only run again on these two images; nothing is
+    evaluated again.
+    """
+    pairs = {Path(image).stem: (image, mask) for image, mask in get_image_mask_pairs()}
+    names = {"roi": "ROI", "channel": "red channel", "denoising": "median 5x5",
+             "enhancement": "stretch", "segmentation": "Otsu", "morphology": "morphology",
+             "unet": "U-Net probability", "mask": "after morphology"}
+    rows = []
+    for name, stages in (
+            ("pipeline_c", ["roi", "channel", "denoising", "enhancement", "segmentation",
+                            "morphology"]),
+            ("pipeline_f", ["unet", "threshold", "mask"])):
+        cases = worst_cases(name)
+        if not cases:
+            print("Skipped failure_stages.png: no test results")
+            return
+        categories = [row["category"] for row in cases]
+        common = max(set(categories), key=categories.count)
+        case = min((row for row in cases if row["category"] == common),
+                   key=lambda row: float(row["iou"]))
+        image_path, mask_path = pairs[Path(case["image"]).stem]
+        image, truth = load_image(image_path), load_ground_truth(mask_path)
+        result = PIPELINES[name](image)
+        panels = [(f"{name[-1].upper()}: {common.replace('_', ' ')}", image)]
+        for stage in stages:
+            if stage == "threshold":    # F before morphology: every object it found
+                config = {**load_pipeline_config(name), "refine": False}
+                panel = probability_to_mask(result["stages"]["unet"], image.shape[1::-1],
+                                            config)
+                panels.append((f"p > {config['probability_threshold']}", panel))
+                continue
+            panel = result["stages"][stage]
+            if stage == "unet":
+                panel = cv2.resize(panel, image.shape[1::-1])
+            panels.append((names[stage], panel))
+        iou = calculate_iou(result["mask"], truth)
+        panels.append((f"truth (IoU {iou:.2f})", truth))
+        rows.append(panels)
+    plot_stage_rows(rows, FIGURES / "failure_stages.png")
+
+
 def object_choice_figure():
     """
     The most common failure of F on its worst test image: the largest object is a
     false region, the most confident one is the polyp. Illustration only: the fix was
     measured on the validation images.
     """
-    worst = project_path("experiments") / "test" / "worst_cases.csv"
-    if not worst.exists():
+    cases = worst_cases("pipeline_f")
+    if not cases:
         print("Skipped object_choice.png: no test results")
         return
-    with open(worst, encoding="utf-8") as file:
-        cases = [row for row in csv.DictReader(file) if row["pipeline"] == "pipeline_f"]
     name = min(cases, key=lambda row: float(row["iou"]))["image"]
     pairs = {Path(image).stem: (image, mask) for image, mask in get_image_mask_pairs()}
     image_path, mask_path = pairs[Path(name).stem]
@@ -174,6 +226,7 @@ def main():
     restoration_figure(image)
     noise_figure()
     object_choice_figure()
+    failure_stages_figure()
     print(f"Saved to {FIGURES}")
 
 

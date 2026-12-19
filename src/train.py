@@ -199,6 +199,7 @@ def augment(images, masks, settings):
     transforms = random_transforms(tf, count, settings)
 
     def warp(batch, interpolation):
+        """Apply the batch's random affine transforms with the given interpolation."""
         return tf.raw_ops.ImageProjectiveTransformV3(
             images=batch, transforms=transforms, output_shape=WORK_SIZE[::-1],
             fill_value=0.0, interpolation=interpolation, fill_mode="CONSTANT",
@@ -240,6 +241,7 @@ def make_datasets(unet, train_arrays, val_arrays, settings):
     tf, batch_size = unet.tf, settings["batch_size"]
 
     def prepare(images, masks):
+        """Scale the images to [-1, 1] and give the masks a channel axis."""
         return unet.scale_images(images), tf.cast(masks, tf.float32)[..., None]
 
     train_set = (

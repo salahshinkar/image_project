@@ -20,6 +20,7 @@ def filter_windows(image, kernel_size, function, border="replicate"):
     k * k neighbours.
     """
     def filter_channel(channel):
+        """Apply the window statistic to every neighbourhood of one channel."""
         windows = extract_windows(channel.astype(np.float64), kernel_size, border)
         return to_uint8(function(windows.reshape(*channel.shape, -1)))
 
@@ -62,6 +63,7 @@ def contraharmonic_mean_filter(image, kernel_size=3, q=1.5):
     Q > 0 removes pepper noise, Q < 0 removes salt noise.
     """
     def combine(windows):
+        """Contraharmonic mean of order q over the last axis of the windows."""
         values = np.maximum(windows, EPSILON) if q <= 0 else windows
         numerator = (values ** (q + 1)).sum(axis=-1)
         denominator = (values ** q).sum(axis=-1)
@@ -130,6 +132,7 @@ def wiener_filter(image, psf, k=0.01):
     rows, columns = psf.shape
 
     def restore(channel):
+        """Wiener-filter one channel in the frequency domain."""
         padded = np.zeros(channel.shape)
         padded[:rows, :columns] = psf
         # Move the centre of the PSF to (0, 0) so the image does not shift

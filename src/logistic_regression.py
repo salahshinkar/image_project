@@ -40,6 +40,7 @@ def extract_features(image, valid, config):
     red, lab_a = rgb[..., 0], lab[..., 1]
 
     def relative(channel):
+        """Standardise a channel with the mean and std inside the valid region."""
         inside = channel[valid > 0] if np.any(valid) else channel
         return (channel - inside.mean()) / (inside.std() + 1e-6)
 
