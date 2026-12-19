@@ -57,6 +57,7 @@ class StageRunner:
     """Runs the stages of one pipeline and keeps the output and time of each."""
 
     def __init__(self):
+        """Start with no stages and no stage times."""
         self.stages, self.times_ms = {}, {}
 
     def run(self, name, function, *args):
