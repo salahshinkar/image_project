@@ -275,3 +275,18 @@ def plot_panels(panels, path):
     for axis, panel in zip(axes, panels):
         show_panel(axis, *panel)
     save_figure(figure, path)
+
+
+def plot_stage_rows(rows, path):
+    """One row of stage images per pipeline; shorter rows are left-aligned."""
+    columns = max(len(row) for row in rows)
+    figure, axes = plt.subplots(len(rows), columns, figsize=(2.2 * columns,
+                                                              2.5 * len(rows)))
+    for r, row in enumerate(rows):
+        for c in range(columns):
+            if c < len(row):
+                title, panel = row[c]
+                show_panel(axes[r, c], title, panel)
+            else:
+                axes[r, c].axis("off")
+    save_figure(figure, path)
