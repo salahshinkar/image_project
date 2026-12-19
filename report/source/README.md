@@ -6,8 +6,8 @@ The report PDF is generated with ReportLab (not part of `requirements.txt`):
 pip install reportlab pillow matplotlib
 python report/source/diagram.py report/source/pipelines_diagram.png
 python report/source/build_report.py . report/CSE281_Polyp_Segmentation_Report.pdf ^
-    report/source/pipelines_diagram.png 2=wide_diagram 3=wide_freq 5=wide_resto ^
-    6=wide_results 8=wide_fail
+    report/source/pipelines_diagram.png 2=wide_diagram 3=wide_verify 5=wide_freq 6=wide_resto ^
+    7=wide_results 9=wide_fail
 ```
 
 Run from the `image_project` folder. The arguments after the diagram say on which page

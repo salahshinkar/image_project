@@ -436,18 +436,25 @@ P(
     "images contain one polyp. Each choice is supported by a study in Section IV."
 )
 sub("Verification and hand-worked examples")
+verify_figs = [state["fig"] + 1]     # the two figures after Table II
+hand_fig = state["fig"] + 2
 P(
-    "The core operations have NumPy implementations next to the OpenCV versions used in "
-    "the pipelines. Unit tests (41 in total) check that both agree on random and smooth "
-    "images (exactly, or within one gray level of rounding for the mean filter) and that "
-    "they reproduce examples worked by hand (Table II). Border handling is stated in every "
-    "function: replicate for the median and order-statistic filters and Sobel, reflect-101 "
-    "for the mean and Gaussian filters, a circular border for the DFT (no padding); as in "
-    "OpenCV, the outside of the image counts as foreground for erosion and as background "
-    "for dilation, so that objects touching the border survive."
+    f"The core operations have NumPy implementations next to the OpenCV versions used in "
+    f"the pipelines. Every work package has at least two of them. Unit tests (41 in total) "
+    f"and the notebook <font face='Courier' size=8.5>03_numpy_verification</font> check that "
+    f"both versions agree with <font face='Courier' size=8.5>np.array_equal</font> and that "
+    f"they reproduce examples worked by hand (Table II, Fig. {hand_fig}). On a full "
+    f"development image 20 of 23 comparisons are exactly equal; the DFT and convolutions "
+    f"with real-valued kernels differ by less than 10<super>\u221210</super>, which is "
+    f"float64 rounding (Fig. {verify_figs[0]}). Border handling is stated in every "
+    f"function: replicate for the median and order-statistic filters, reflect-101 for the "
+    f"mean and Gaussian filters, convolution, Sobel and sharpening, a circular border for "
+    f"the DFT (no padding); as in "
+    f"OpenCV, the outside of the image counts as foreground for erosion and as background "
+    f"for dilation, so that objects touching the border survive."
 )
 table(
-    "Examples worked by hand and checked by unit tests",
+    "Examples worked by hand, reproduced by the code",
     [
         ["Operation", "Input", "Result by hand"],
         [
@@ -477,11 +484,46 @@ table(
         ["Erosion 3\u00d73", "3\u00d73 block in 5\u00d75", "only the centre remains"],
         ["Opening", "block + 1 isolated pixel", "isolated pixel removed"],
         ["IoU / Dice", "TP = 2, FP = 2, FN = 1", "2/5 = 0.40 / 4/7 = 0.57"],
+        [
+            "Convolution, 3\u00d73 ones",
+            "5\u00d75 patch 1\u202625, S = 1",
+            "size (5\u22123+2P)/1+1 = 5 (P=1), 3 (P=0); centre 117, corner 45",
+        ],
+        [
+            "Gradient sharpening",
+            "vertical step of 100",
+            "0 + 0.5\u00b7400/4 = 50",
+        ],
+        ["Global threshold 127", "127 / 128", "0 / 1"],
+        [
+            "MSE / PSNR",
+            "0 10 20 30 vs. 0 12 23 34",
+            "7.25 / 10 log<sub>10</sub>(255<super>2</super>/7.25) = 39.53 dB = cv2.PSNR",
+        ],
     ],
     [COL_W * 0.33, COL_W * 0.33, COL_W * 0.34],
     align_numbers=False,
 )
 
+verify_figs = wide(
+    "wide_verify",
+    [
+        (
+            EXP / "figures" / "numpy_vs_opencv.png",
+            "NumPy implementations against OpenCV on one development image (from notebook "
+            "03): result of NumPy (top), of OpenCV (middle) and their absolute difference "
+            "amplified 50 times (bottom). Every difference is exactly 0.",
+            0.82,
+        )
+    ],
+)
+
+figure(
+    EXP / "figures" / "hand_convolution.png",
+    "Convolution worked by hand: 5\u00d75 input, 3\u00d73 kernel of ones, padding P = 1 "
+    "(reflect 101). The two marked outputs (117 at the centre, 45 at the corner) are the "
+    "values computed in Table II; the code prints the same.",
+)
 freq_figs = wide(
     "wide_freq",
     [
@@ -596,7 +638,8 @@ table(
     align_numbers=False,
 )
 P(
-    "Most factors change the IoU by less than 0.005, which confirms the image analysis: "
+    "Table III lists the parameter studies. Most factors change the IoU by less than "
+    "0.005, which confirms the image analysis: "
     "the images are clean, and the limit is the colour overlap. Large effects come from "
     "the threshold method (adaptive thresholding fragments the tissue) and from edge-based "
     "segmentation, whose filled outer contour almost never matches the polyp because the "
@@ -622,25 +665,12 @@ table(
     [COL_W * 0.66, COL_W * 0.15, COL_W * 0.19],
 )
 P(
-    "The ROI is the most important component, followed by morphology. Enhancement is "
+    "Table IV answers one question per row. The ROI is the most important component, "
+    "followed by morphology. Enhancement is "
     "kept although its effect is neutral on average, because it helps dark images and "
     "costs 4 ms."
 )
-resto_figs = wide(
-    "wide_resto",
-    [
-        (
-            EXP / "figures" / "restoration.png",
-            "Restoration of one development image degraded "
-            "with Gaussian noise (top) and salt-and-pepper noise (bottom), with the PSNR of "
-            "every "
-            "result. The median filter removes impulse noise almost completely; for Gaussian "
-            "noise "
-            "the mean filter is slightly better.",
-            0.98,
-        )
-    ],
-)
+resto_fig_number = state["fig"] + 2     # after the training figure
 sub("Restoration study")
 P(
     f"Ten development images were degraded with four noise types and three levels (three "
@@ -649,7 +679,7 @@ P(
     "and low-pass filters are best for Gaussian, Poisson and speckle noise, where the "
     "order-statistic filters (max, min, contraharmonic) are harmful. The ideal low-pass "
     "filter is always below the Butterworth filter of the same D<sub>0</sub>, a consequence "
-    f"of its ringing (Fig. {resto_figs[0]}). For blur, the Wiener filter improves the PSNR "
+    f"of its ringing (Fig. {resto_fig_number}). For blur, the Wiener filter improves the PSNR "
     "at the medium and strong "
     "levels (34.4 \u2192 35.6 dB at medium) but not at the weak level."
 )
@@ -670,11 +700,33 @@ table(
     [COL_W * 0.4, COL_W * 0.15, COL_W * 0.15, COL_W * 0.15, COL_W * 0.15],
 )
 sub("Training of D and F")
+P(
+    f"Fig. {state['fig'] + 1} shows the training of F. The validation loss falls together "
+    "with the training loss for all 60 epochs, and the validation IoU of the network output "
+    "rises from 0.28 after the first epoch to 0.72 at the saved epoch 56, so the augmented "
+    "training did not over-fit. D has no epochs: its only choice, the L2 strength, was "
+    "made on the validation images."
+)
 figure(
     EXP / "training" / "unet_training.png",
     "U-Net training: loss on augmented training "
     "images and on validation images (left) and validation IoU (right). The saved "
     "epoch is the one with the best validation IoU.",
+)
+resto_figs = wide(
+    "wide_resto",
+    [
+        (
+            EXP / "figures" / "restoration.png",
+            "Restoration of one development image degraded "
+            "with Gaussian noise (top) and salt-and-pepper noise (bottom), with the PSNR of "
+            "every "
+            "result. The median filter removes impulse noise almost completely; for Gaussian "
+            "noise "
+            "the mean filter is slightly better.",
+            0.98,
+        )
+    ],
 )
 
 results_figs = wide(
@@ -701,8 +753,10 @@ section("Results")
 sub("Test set")
 P(
     f"Table VI and Fig. {results_figs[0]} give the results on the 300 test images. F reaches "
-    "a mean IoU of 0.756, twice the IoU of D and 2.7 times the IoU of C. The ranking is the "
-    "same on the development and validation sets, so the classical settings were not "
+    "a mean IoU of 0.756, twice the IoU of D and 2.7 times the IoU of C; Fig. "
+    f"{results_figs[1]} shows the masks of every pipeline on typical test images. The ranking "
+    "is the same on the development and validation sets (Table VII), so the classical "
+    "settings were not "
     "over-fitted. A paired bootstrap on the per-image IoU differences gives 95 % intervals "
     "that exclude zero for every step: A \u2212 Otsu baseline +0.027 [0.019, 0.035], "
     "B \u2212 A +0.002 [0.002, 0.003], C \u2212 B +0.010 [0.003, 0.017], D \u2212 C +0.082 "
@@ -753,20 +807,16 @@ P(
     "the object count, area, bounding box and decision are in <font face='Courier' "
     "size=8.5>experiments/test/per_image.csv</font>."
 )
-figure(
-    EXP / "test" / "iou_distribution.png",
-    "Distribution of the per-image test IoU. "
-    "The classical pipelines spread over the whole range; F is concentrated above 0.8 "
-    "with a small group of failures near 0.",
-)
 sub("Robustness to noise")
+noise_fig = state["fig"] + 2     # after the CVC-ClinicDB figure
 P(
     "The final pipeline was run at three Gaussian noise levels with three seeds each on the "
     "validation images (Table VIII). F loses little up to \u03c3 = 25 but falls to 0.323 at "
     "\u03c3 = 40: it was trained on clean images. C hardly changes because its median "
     "filter removes the noise before Otsu. As a fix we added an optional 5\u00d75 median "
     "filter before the U-Net; it keeps F at 0.573 at \u03c3 = 40 without changing the clean "
-    "result."
+    f"result. Fig. {noise_fig} plots the same numbers. Fig. {noise_fig + 1} shows the "
+    "distribution of the per-image test IoU behind the means of Table VI."
 )
 table(
     "Validation mean IoU under Gaussian noise (\u00b1 std over 3 seeds)",
@@ -783,12 +833,6 @@ table(
         ["C", "0.282", "0.282 \u00b1 .000", "0.282 \u00b1 .001", "0.281 \u00b1 .000"],
     ],
     [COL_W * 0.28, COL_W * 0.12, COL_W * 0.2, COL_W * 0.2, COL_W * 0.2],
-)
-figure(
-    EXP / "figures" / "noise_robustness.png",
-    "Validation IoU against the noise level "
-    "for F, F with the median prefilter and C. Error bars: standard deviation over the "
-    "three seeds.",
 )
 ext_fig = state["fig"] + 1
 sub("Second dataset")
@@ -824,6 +868,18 @@ figure(
     "mean IoU, with the mask of every pipeline and the ground truth.",
 )
 
+figure(
+    EXP / "figures" / "noise_robustness.png",
+    "Validation IoU against the noise level "
+    "for F, F with the median prefilter and C. Error bars: standard deviation over the "
+    "three seeds.",
+)
+figure(
+    EXP / "test" / "iou_distribution.png",
+    "Distribution of the per-image test IoU. "
+    "The classical pipelines spread over the whole range; F is concentrated above 0.8 "
+    "with a small group of failures near 0.",
+)
 fail_figs = wide(
     "wide_fail",
     [
@@ -843,6 +899,14 @@ fail_figs = wide(
             "the largest object keeps the wrong one (IoU 0). Keeping the most confident "
             "object "
             "selects the polyp (IoU 0.80). The fix was measured on validation images only.",
+            0.86,
+        ),
+        (
+            EXP / "figures" / "failure_stages.png",
+            "Intermediate stages of the worst test image of C (top) and of F (bottom) in "
+            "their most common failure category. Otsu marks the polyp in C and the U-Net "
+            "gives it a high probability in F, but in both the largest object is kept: a "
+            "bright fold in C and a false region in F.",
             0.98,
         ),
     ],
@@ -852,11 +916,15 @@ section("Failure Analysis")
 P(
     f"The 20 test images with the lowest IoU of every pipeline were sorted into categories "
     f"by rules on the image and the error (Fig. {fail_figs[0]}), and their intermediate "
-    "stages were inspected in the results notebook. <b>Uneven illumination</b> is the most "
-    "common category for every pipeline (13 of 20 for C, 12 for D, 9 for F). For A\u2013C "
-    "the responsible stage is the threshold: a bright fold or a lit part of the wall falls "
-    "into the bright class together with, or instead of, the polyp, and morphology then "
-    "keeps the larger wrong object. The second category for A and B is <b>small "
+    f"stages were inspected (Fig. {fail_figs[2]}). <b>Uneven illumination</b> is the most "
+    "common category for every pipeline (13 of 20 for C, 12 for D, 9 for F). A bright fold "
+    "or a lit part of the wall falls into the bright class together with the polyp. The "
+    "intermediate stages show where the error becomes final: in the worst image of C, "
+    "Otsu still marks the polyp, and in the worst image of F the U-Net gives the polyp a "
+    "high probability, but in both cases the selection of the <b>largest object</b> after "
+    "morphology keeps the bright fold or the false region and discards the polyp. The "
+    "most common failure is therefore caused by the threshold stage and made final by the "
+    "object selection. The second category for A and B is <b>small "
     "polyps</b> (8 of 20), which one global threshold cannot isolate. For F the remaining "
     "failures are small polyps (5), missed polyps (3) and over-segmentation (2); here the "
     "responsible stage is the U-Net itself or the choice of object after it.",
@@ -892,7 +960,8 @@ table(
     align_numbers=False,
 )
 P(
-    "The final configuration is one file, <font face='Courier' size=8.5>configs/final.json"
+    "Table X gives the time of every stage. The final configuration is one file, "
+    "<font face='Courier' size=8.5>configs/final.json"
     "</font>. The single entry point <font face='Courier' size=8.5>python src/run_pipeline.py "
     "image.jpg</font> loads any raw RGB image, resizes it to 512\u00d7512, runs the pipeline, "
     "resizes the mask back to the original size, measures the objects and prints the "
@@ -925,42 +994,61 @@ bullets(
 )
 
 section("Team Contributions and Use of AI Tools")
+P(
+    "Table XI lists the work package, the experiments and the main code files of every "
+    "member; the authors of all runs are recorded in the experiment log.",
+    body_first,
+)
+CODE_FILES = {
+    "salah": "configs/, src/config.py, src/pipeline.py, src/experiments.py",
+    "firas": "src/data.py, src/metrics.py, data/download.py",
+    "hany": "src/enhancement.py",
+    "ehab": "src/restoration.py, src/frequency.py",
+    "abdullah": "src/segmentation.py, src/morphology.py, src/evaluate.py, "
+    "src/run_pipeline.py, app/app.py",
+}
+CODE_FILES = {
+    k: "<font face='Courier' size=6.5>" + v.replace(", ", "<br/>") + "</font>"
+    for k, v in CODE_FILES.items()
+}
 table(
     "Roles and contributions",
     [
-        ["Member", "Role and contribution"],
+        ["Member", "Work package and experiments run", "Files"],
         [
             "Salah Saber (24102100)",
-            "Tech lead: problem formulation, repository structure, "
-            "integration, review, final pipeline selection; final pipeline under noise (3 "
-            "levels, "
-            "3 seeds) and final results table; morphology studies and failure analysis",
+            "Tech lead: problem formulation, repository structure, integration, review, "
+            "final pipeline selection; final pipeline under noise (3 levels, 3 seeds), final "
+            "results table, morphology studies and failure analysis",
+            CODE_FILES["salah"],
         ],
         [
             "Firas Mazen Abdelwahab (23101873)",
-            "Data and baselines: loading, split, ground truth, "
-            "controlled degradation, metrics, both baselines; resolution and gray-level "
-            "study; "
-            "Pipeline A against the baselines",
+            "Data and baselines: loading, split, ground truth, controlled degradation, "
+            "metrics, both baselines; resolution and gray-level study; Pipeline A against "
+            "the baselines",
+            CODE_FILES["firas"],
         ],
         [
             "Omar Hany (24100597)",
-            "Enhancement: histogram analysis, point transforms, "
-            "equalisation, smoothing and sharpening; enhancement comparison and kernel-size "
-            "study",
+            "Enhancement: histogram analysis, point transforms, equalisation, smoothing and "
+            "sharpening; enhancement comparison and kernel-size study",
+            CODE_FILES["hany"],
         ],
         [
             "Omar Ehab (24100589)",
-            "Restoration and frequency: noise models, restoration filters, "
-            "DFT and frequency filters; PSNR study and spatial vs. frequency ablation",
+            "Restoration and frequency: noise models, restoration filters, DFT and "
+            "frequency filters; PSNR study and spatial vs. frequency ablation",
+            CODE_FILES["ehab"],
         ],
         [
             "Abdullah Salah (24100580)",
-            "Segmentation: edge, point and line detection, "
-            "thresholding; detector and threshold studies; morphology, evaluation and demo",
+            "Segmentation: edge, point and line detection, thresholding; detector and "
+            "threshold studies; morphology, evaluation and demo",
+            CODE_FILES["abdullah"],
         ],
     ],
-    [COL_W * 0.3, COL_W * 0.7],
+    [COL_W * 0.22, COL_W * 0.47, COL_W * 0.31],
     align_numbers=False,
 )
 P(
