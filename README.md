@@ -167,7 +167,7 @@ GPU needs WSL2, Linux or Colab.
 | `src/plots.py`, `figures.py`, `experiment_log.py` | Figures; CSV tables and the experiment log |
 | `src/run_pipeline.py` | Raw image to mask, measurement and decision |
 | `app/app.py` | Local demo page (Gradio) on top of `run_pipeline.py` |
-| `notebooks/` | `01_image_analysis.ipynb`, `02_results.ipynb` |
+| `notebooks/` | `01_image_analysis.ipynb`, `02_results.ipynb`, `03_numpy_verification.ipynb` (hand examples, NumPy vs OpenCV) |
 | `experiments/` | Experiment log, tables and figures of every split |
 | `tests/` | Hand-worked examples, NumPy against OpenCV, pipelines, leakage |
 | `report/` | Report (PDF, IEEE style) and slides; their sources in `report/source/` |
